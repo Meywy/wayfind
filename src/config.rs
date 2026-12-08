@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use serde::Deserialize;
 
-use crate::paths::config_path;
+use crate::paths::{config_path, expand_tilde};
 
 pub const TEMPLATE: &str = r#"# wayfind configuration
 #
@@ -35,14 +35,6 @@ label = "Config"
 path = "~/.config"
 "#;
 
-const DEFAULT_ENTRIES: &[(&str, &str)] = &[
-    ("Home", "~"),
-    ("Repos", "~/Repos"),
-    ("Documents", "~/Documents"),
-    ("Downloads", "~/Downloads"),
-    ("Config", "~/.config"),
-];
-
 #[derive(Debug, Clone, Deserialize)]
 pub struct Entry {
     pub label: String,
@@ -50,58 +42,58 @@ pub struct Entry {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(default)]
 pub struct Config {
-    #[serde(default = "default_columns")]
     pub columns: usize,
-    #[serde(default = "default_entries")]
     pub entries: Vec<Entry>,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Self {
-            columns: default_columns(),
-            entries: default_entries(),
+        let entries = [
+            ("Home", "~"),
+            ("Repos", "~/Repos"),
+            ("Documents", "~/Documents"),
+            ("Downloads", "~/Downloads"),
+            ("Config", "~/.config"),
+        ]
+        .into_iter()
+        .map(|(label, path)| Entry {
+            label: label.into(),
+            path: path.into(),
+        })
+        .collect();
+
+        Config {
+            columns: 2,
+            entries,
         }
     }
 }
 
-fn default_columns() -> usize {
-    2
-}
-
-fn default_entries() -> Vec<Entry> {
-    DEFAULT_ENTRIES
-        .iter()
-        .map(|(label, path)| Entry {
-            label: label.to_string(),
-            path: path.to_string(),
-        })
-        .collect()
-}
-
 pub fn load() -> Config {
-    let Some(path) = config_path() else {
-        return Config::default();
-    };
-
-    let Ok(contents) = fs::read_to_string(path) else {
-        return Config::default();
-    };
-
-    let Ok(mut config) = toml::from_str::<Config>(&contents) else {
-        return Config::default();
-    };
+    let mut config = load_file().unwrap_or_default();
+    let defaults = Config::default();
 
     if config.columns == 0 {
-        config.columns = default_columns();
+        config.columns = defaults.columns;
     }
 
     if config.entries.is_empty() {
-        config.entries = default_entries();
+        config.entries = defaults.entries;
     }
 
     config
+        .entries
+        .retain(|entry| expand_tilde(&entry.path).is_dir());
+
+    config
+}
+
+fn load_file() -> Option<Config> {
+    let path = config_path()?;
+    let contents = fs::read_to_string(path).ok()?;
+    toml::from_str(&contents).ok()
 }
 
 pub fn write_template() -> io::Result<PathBuf> {
