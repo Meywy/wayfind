@@ -55,7 +55,7 @@ impl Default for Config {
             ("Repos", "~/Repos"),
             ("Documents", "~/Documents"),
             ("Downloads", "~/Downloads"),
-            ("Config", "~/.config"),
+            ("Config", "~/Config"),
         ]
         .into_iter()
         .map(|(label, path)| Entry {
