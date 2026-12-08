@@ -6,24 +6,22 @@ pub fn home_dir() -> Option<PathBuf> {
 }
 
 pub fn config_path() -> Option<PathBuf> {
-    if let Some(dir) = env::var_os("XDG_CONFIG_HOME") {
-        return Some(PathBuf::from(dir).join("wayfind").join("config.toml"));
-    }
-
-    home_dir().map(|home| home.join(".config").join("wayfind").join("config.toml"))
+    env::var_os("XDG_CONFIG_HOME")
+        .filter(|dir| !dir.is_empty())
+        .map(PathBuf::from)
+        .or_else(home_dir)
+        .map(|dir| dir.join("wayfind").join("config.toml"))
 }
 
 pub fn expand_tilde(path: &str) -> PathBuf {
-    if path == "~" {
-        return home_dir().unwrap_or_else(|| PathBuf::from(path));
-    }
-
-    if let Some(rest) = path.strip_prefix("~/") {
-        return match home_dir() {
-            Some(home) => home.join(rest),
-            None => PathBuf::from(path),
+    let Some(rest) = path.strip_prefix("~/") else {
+        return match path {
+            "~" => home_dir().unwrap_or_else(|| path.into()),
+            _ => path.into(),
         };
-    }
+    };
 
-    PathBuf::from(path)
+    home_dir()
+        .map(|home| home.join(rest))
+        .unwrap_or_else(|| path.into())
 }
