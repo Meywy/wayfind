@@ -1,30 +1,107 @@
 # wayfind
 
 A small terminal directory picker. It shows a configurable grid of labeled
-directories, lets you move around with `hjkl` or the arrow keys, and prints or
-writes the selected path when you press Enter.
+directories, lets you move around with `hjkl` or the arrow keys, and changes
+the current shell directory to the selection when you press Enter.
 
-## Build
+## Installation
+
+### NixOS / Home Manager
+
+`wayfind` is available as a flake:
+
+```sh
+nix build github:Meywy/wayfind
+nix profile install github:Meywy/wayfind
+```
+
+Add it as a flake input:
+
+```nix
+{
+  inputs.wayfind.url = "github:Meywy/wayfind";
+}
+```
+
+Then add the package to your system, Home Manager, or dev shell, for example:
+
+```nix
+home.packages = [ inputs.wayfind.packages.${pkgs.system}.default ];
+```
+
+### Standard Linux distributions
+
+Build from source:
 
 ```sh
 cargo build --release
 ```
 
-The binary is written to `target/release/wayfind`.
-
-With Nix:
+Install with Cargo:
 
 ```sh
-nix build
+cargo install --path .
+```
+
+Or use the install script:
+
+```sh
+./install.sh
+```
+
+The script installs `${PREFIX:-$HOME/.local}/bin/wayfind` and prints the shell
+setup snippets below. Override the destination with `PREFIX`:
+
+```sh
+PREFIX="$HOME/.local" ./install.sh
+```
+
+## Shell setup
+
+`wayfind init <shell>` prints a wrapper function and startup hook. The hook
+only runs in interactive shells and uses `WAYFIND_DONE` so child shells and
+subshells do not open the picker again. It writes the selection through a
+temporary file, removes the temp file, and only changes directory when
+`wayfind` exits successfully and the selected directory still exists.
+
+Add the matching line to your shell configuration and start a new shell.
+
+### Zsh
+
+`~/.zshrc`:
+
+```sh
+eval "$(wayfind init zsh)"
+```
+
+### Bash
+
+`~/.bashrc`:
+
+```sh
+eval "$(wayfind init bash)"
+```
+
+### Fish
+
+`~/.config/fish/config.fish`:
+
+```fish
+wayfind init fish | source
 ```
 
 ## Usage
 
 ```sh
-wayfind              # open the picker, print the selection on Enter
-wayfind --out path   # write the selection to a file instead
-wayfind --init       # write a commented config template and exit
+wayfind                # open the picker and cd to the selection
+wayfind --out <file>   # write the selection to <file>
+wayfind init <shell>   # print shell integration for zsh, bash, or fish
+wayfind --init         # write a commented config template and exit
 ```
+
+Without the shell hook, `wayfind` prints the selected path to stdout. The shell
+hooks use `--out` internally so interactive terminal output does not interfere
+with the selected path.
 
 | Key          | Action                  |
 | ------------ | ----------------------- |
@@ -37,9 +114,15 @@ wayfind --init       # write a commented config template and exit
 
 ## Configuration
 
-Config lives at `$XDG_CONFIG_HOME/wayfind/config.toml`, falling back to
-`~/.config/wayfind/config.toml`. If it does not exist, sensible defaults are
-used. Run `wayfind --init` to generate a commented template:
+The config file is resolved in this order:
+
+1. `$XDG_CONFIG_HOME/wayfind/config.toml`
+2. `$HOME/.config/wayfind/config.toml`
+3. Built-in defaults
+
+Run `wayfind --init` to write a commented template. Each entry has a `label`
+shown in the picker and a `path` to open. Paths may start with `~` or `~/`.
+Entries whose directory does not exist are skipped.
 
 ```toml
 columns = 2
@@ -51,7 +134,8 @@ path = "~"
 [[entries]]
 label = "Repos"
 path = "~/Repos"
-```
 
-Each `[[entries]]` table takes a `label` shown in the grid and a `path` to
-open. Paths may start with `~`.
+[[entries]]
+label = "Documents"
+path = "~/Documents"
+```
