@@ -1,5 +1,3 @@
-use std::io;
-
-fn main() -> io::Result<()> {
+fn main() -> std::io::Result<()> {
     wayfind::run()
 }
