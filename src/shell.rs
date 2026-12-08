@@ -24,6 +24,11 @@ impl Shell {
 }
 
 const POSIX_HOOK: &str = r#"wayfind() {
+  if [ "$#" -gt 0 ]; then
+    command wayfind "$@"
+    return
+  fi
+
   local out_file target
   out_file=$(mktemp) || return 1
   if command wayfind --out "$out_file"; then
@@ -45,6 +50,11 @@ fi
 "#;
 
 const FISH_HOOK: &str = r#"function wayfind
+    if test (count $argv) -gt 0
+        command wayfind $argv
+        return
+    end
+
     set -l out_file (mktemp) || return 1
     if command wayfind --out "$out_file"
         set -l target (cat -- "$out_file")
