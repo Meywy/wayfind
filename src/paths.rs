@@ -6,11 +6,12 @@ pub fn home_dir() -> Option<PathBuf> {
 }
 
 pub fn config_path() -> Option<PathBuf> {
-    env::var_os("XDG_CONFIG_HOME")
+    let base = env::var_os("XDG_CONFIG_HOME")
         .filter(|dir| !dir.is_empty())
         .map(PathBuf::from)
-        .or_else(home_dir)
-        .map(|dir| dir.join("wayfind").join("config.toml"))
+        .or_else(|| home_dir().map(|home| home.join(".config")))?;
+
+    Some(base.join("wayfind").join("config.toml"))
 }
 
 pub fn expand_tilde(path: &str) -> PathBuf {
