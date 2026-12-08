@@ -62,28 +62,18 @@ pub fn render(stdout: &mut io::Stdout, config: &Config, selected: usize) -> io::
         }
     }
 
-    let status_y = start_y + rows as u16 * ROW_STEP;
-    render_status(stdout, config, selected, term_width, status_y)?;
-
-    stdout.flush()
-}
-
-fn render_status(
-    stdout: &mut io::Stdout,
-    config: &Config,
-    selected: usize,
-    term_width: u16,
-    y: u16,
-) -> io::Result<()> {
     let path = &config.entries[selected].path;
     let status = format!("{path}  [hjkl / arrows, Enter, q]");
-    let x = term_width.saturating_sub(status.chars().count() as u16) / 2;
+    let status_x = term_width.saturating_sub(status.chars().count() as u16) / 2;
+    let status_y = start_y + rows as u16 * ROW_STEP;
 
     queue!(
         stdout,
-        cursor::MoveTo(x, y),
+        cursor::MoveTo(status_x, status_y),
         SetForegroundColor(Color::DarkGrey)
     )?;
     write!(stdout, "{status}")?;
-    queue!(stdout, ResetColor)
+    queue!(stdout, ResetColor)?;
+
+    stdout.flush()
 }
