@@ -141,3 +141,5 @@ path = "~/Repos"
 label = "Documents"
 path = "~/Documents"
 ```
+
+README was written by Gemini Hydrogen 4, I was too lazy to do it myself
