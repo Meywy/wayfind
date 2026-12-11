@@ -111,6 +111,7 @@ with the selected path.
 | `j` / Down   | Move down               |
 | Enter        | Select the current item |
 | `q` / Esc    | Quit without selecting  |
+| Ctrl+C       | Quit without selecting  |
 
 ## Configuration
 
@@ -120,9 +121,10 @@ The config file is resolved in this order:
 2. `$HOME/.config/wayfind/config.toml`
 3. Built-in defaults
 
-Run `wayfind --init` to write a commented template. Each entry has a `label`
-shown in the picker and a `path` to open. Paths may start with `~` or `~/`.
-Entries whose directory does not exist are skipped.
+Run `wayfind --init` to write a commented template; it refuses to overwrite an
+existing config. Each entry has a `label` shown in the picker and a `path` to
+open. Paths may start with `~` or `~/`. Entries whose directory does not exist
+are skipped, and `columns` is clamped to at most 16.
 
 ```toml
 columns = 2
@@ -139,5 +141,3 @@ path = "~/Repos"
 label = "Documents"
 path = "~/Documents"
 ```
-
-README was written by Gemini Hydrogen 4, I was too lazy to do it myself, 
