@@ -9,6 +9,7 @@
 mod app;
 mod cli;
 mod config;
+mod keys;
 mod paths;
 mod shell;
 mod ui;
