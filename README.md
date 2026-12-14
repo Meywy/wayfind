@@ -2,7 +2,9 @@
 
 A small terminal directory picker. It shows a configurable grid of labeled
 directories, lets you move around with `hjkl` or the arrow keys, and changes
-the current shell directory to the selection when you press Enter.
+the current shell directory to the selection when you press Enter. Entries can
+also bind their own key, so you can jump straight to a folder without walking
+the grid.
 
 ## Installation
 
@@ -103,15 +105,16 @@ Without the shell hook, `wayfind` prints the selected path to stdout. The shell
 hooks use `--out` internally so interactive terminal output does not interfere
 with the selected path.
 
-| Key          | Action                  |
-| ------------ | ----------------------- |
-| `h` / Left   | Move left               |
-| `l` / Right  | Move right              |
-| `k` / Up     | Move up                 |
-| `j` / Down   | Move down               |
-| Enter        | Select the current item |
-| `q` / Esc    | Quit without selecting  |
-| Ctrl+C       | Quit without selecting  |
+| Key          | Action                         |
+| ------------ | ------------------------------ |
+| `h` / Left   | Move left                      |
+| `l` / Right  | Move right                     |
+| `k` / Up     | Move up                        |
+| `j` / Down   | Move down                      |
+| Enter        | Select the current item        |
+| Bound key    | Select that entry right away   |
+| `q` / Esc    | Quit without selecting         |
+| Ctrl+C       | Quit without selecting         |
 
 ## Configuration
 
@@ -126,16 +129,28 @@ existing config. Each entry has a `label` shown in the picker and a `path` to
 open. Paths may start with `~` or `~/`. Entries whose directory does not exist
 are skipped, and `columns` is clamped to at most 16.
 
+A bound `key` selects its entry the moment it is pressed, so you can jump
+straight to a folder without walking the grid. Navigation keeps its own keys:
+`h`, `j`, `k`, `l`, `q`, the arrows, Enter, Esc, and Ctrl+C cannot be bound,
+and bound keys must be unique. A spec is a single character (`1`, `f`), a
+name (`space`, `tab`, `enter`, `esc`, `up`, `f1` … `f12`), or a name prefixed
+with `ctrl-` or `alt-` (`ctrl-g`). Matching ignores the shift modifier, so `a`
+fires on both `a` and `A`. `alt-` bindings are best-effort because some
+terminals do not report the alt modifier. Bound keys are not shown in the grid
+or the status line.
+
 ```toml
 columns = 2
 
 [[entries]]
 label = "Home"
 path = "~"
+key = "1"
 
 [[entries]]
 label = "Repos"
 path = "~/Repos"
+key = "2"
 
 [[entries]]
 label = "Documents"
