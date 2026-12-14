@@ -181,7 +181,8 @@ mod tests {
                 .iter()
                 .map(|label| Entry {
                     label: (*label).to_string(),
-                    path: PathBuf::from(label),
+                    path: PathBuf::from(*label),
+                    key: None,
                 })
                 .collect(),
         }
