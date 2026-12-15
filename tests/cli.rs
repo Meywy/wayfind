@@ -1,7 +1,7 @@
 //! End-to-end tests for the `wayfind` binary against its public surface.
 //!
-//! Only the TTY-free commands are covered: the picker itself needs a real
-//! terminal and is exercised through the unit-level `action_for` tests.
+//! The picker needs a real terminal, so only the TTY-free commands are covered
+//! here; key handling is unit-tested in `src/app.rs`.
 
 use std::path::Path;
 use std::process::{Command, Output};
