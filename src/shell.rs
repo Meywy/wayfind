@@ -34,8 +34,12 @@ const POSIX_HOOK: &str = r#"wayfind() {
   if command wayfind --out "$out_file"; then
     target=$(cat -- "$out_file")
     rm -f -- "$out_file"
-    if [[ -n $target && -d $target ]]; then
-      builtin cd -- "$target"
+    if [[ -n $target ]]; then
+      if [[ -d $target ]]; then
+        builtin cd -- "$target"
+      else
+        eval -- "$target"
+      fi
     fi
   else
     rm -f -- "$out_file"
@@ -57,10 +61,14 @@ const FISH_HOOK: &str = r#"function wayfind
 
     set -l out_file (mktemp) || return 1
     if command wayfind --out "$out_file"
-        set -l target (cat -- "$out_file")
+        set -l target (cat -- "$out_file" | string collect)
         rm -f -- "$out_file"
-        if test -n "$target"; and test -d "$target"
-            builtin cd -- $target
+        if test -n "$target"
+            if test -d "$target"
+                builtin cd -- "$target"
+            else
+                eval "$target"
+            end
         end
     else
         rm -f -- "$out_file"
@@ -73,3 +81,33 @@ if status is-interactive; and not set -q WAYFIND_DONE
     wayfind
 end
 "#;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_shell_script_selects_between_cd_and_eval() {
+        for shell in [Shell::Zsh, Shell::Bash, Shell::Fish] {
+            let script = shell.script();
+            assert!(script.contains("wayfind --out"), "{shell:?} must use --out");
+            assert!(
+                script.contains("WAYFIND_DONE"),
+                "{shell:?} must guard startup"
+            );
+            assert!(script.contains("cd"), "{shell:?} must cd into directories");
+            assert!(
+                script.contains("eval"),
+                "{shell:?} must eval command entries"
+            );
+        }
+    }
+
+    #[test]
+    fn shell_names_round_trip() {
+        assert_eq!(Shell::from_name("zsh"), Some(Shell::Zsh));
+        assert_eq!(Shell::from_name("bash"), Some(Shell::Bash));
+        assert_eq!(Shell::from_name("fish"), Some(Shell::Fish));
+        assert_eq!(Shell::from_name("nushell"), None);
+    }
+}
