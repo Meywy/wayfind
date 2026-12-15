@@ -65,8 +65,8 @@ pub fn run(config: &Config) -> io::Result<Option<Selection>> {
 
     let selection = event_loop(&mut stdout, config);
 
-    // Report a failed terminal restore ahead of the picker's own error: a
-    // broken terminal is what the caller has to work around either way.
+    // Prefer the cleanup error: a broken terminal is what the caller has to
+    // deal with anyway.
     let cleanup = guard.finish(&mut stdout);
     cleanup.and(selection)
 }
@@ -102,8 +102,7 @@ enum Action {
     Noop,
 }
 
-/// The picker's view of the configuration: the sections in display order plus
-/// the index of the highlighted entry in the flat order across all of them.
+/// Sections in display order, plus the flat index of the highlighted entry.
 struct Picker<'a> {
     sections: Vec<Section<'a>>,
     selected: usize,
@@ -154,11 +153,9 @@ impl<'a> Picker<'a> {
 
     /// Decides what a key press does.
     ///
-    /// `j`/`k` and the up/down arrows move within the focused box, while `h`/`l`,
-    /// the left/right arrows, and Tab switch between the boxes, wrapping around.
-    /// The plain-character keys (`q`, `h`, `j`, `k`, `l`) act only without
-    /// modifiers other than shift, so a modified one stays free for a binding;
-    /// the arrow, Enter, Esc, and Tab keys fire regardless of modifiers.
+    /// Plain `q`/`h`/`j`/`k`/`l` only fire without modifiers (shift aside), so a
+    /// modified one stays free for a binding. Arrows, Enter, Esc and Tab fire
+    /// regardless.
     fn action(&self, key: KeyEvent) -> Action {
         let plain = key.modifiers - KeyModifiers::SHIFT;
         let plain_char = match key.code {
@@ -204,8 +201,7 @@ impl<'a> Picker<'a> {
         }
     }
 
-    /// Forward or backward box switch, wrapping around. Lands on the first entry
-    /// of the target box; a single box has nothing to switch to.
+    /// Switches boxes, wrapping around. Lands on the first entry of the target.
     fn switch_box(&self, forward: bool) -> Action {
         let Some(current) = self.focused().map(|(index, _)| index) else {
             return Action::Noop;
@@ -329,8 +325,7 @@ mod tests {
         );
         assert_eq!(
             action(&config, 0, press(KeyCode::Up, KeyModifiers::NONE)),
-            Action::Move(0),
-            "up on the first entry of the box stays put"
+            Action::Move(0)
         );
     }
 
@@ -374,8 +369,7 @@ mod tests {
         );
         assert_eq!(
             action(&config, 0, press(KeyCode::Left, KeyModifiers::NONE)),
-            Action::Move(2),
-            "backward wraps to the last box"
+            Action::Move(2)
         );
     }
 
@@ -499,8 +493,7 @@ mod tests {
         );
         assert_eq!(
             action(&config, 0, press(KeyCode::Char('J'), KeyModifiers::SHIFT)),
-            Action::Move(1),
-            "Shift+J must move down like plain j"
+            Action::Move(1)
         );
     }
 

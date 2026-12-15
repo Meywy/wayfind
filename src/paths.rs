@@ -37,9 +37,9 @@ pub fn expand_command(command: &str) -> String {
     expand_variables(&tilde_in_command(command)).into_owned()
 }
 
-/// Replaces `~` with the home directory where a shell would expand it: at the
-/// start of a word or after `=`, `:`, `/`, `,`, and whitespace. A `~`
-/// followed by more word characters (`~user`, `~root`, `~+`) is left alone.
+/// Replaces `~` with the home directory where a shell would: at the start of a
+/// word or after `=`, `:`, `/`, `,` or whitespace. `~user`, `~root` and `~+`
+/// are left alone.
 fn tilde_in_command(command: &str) -> Cow<'_, str> {
     let Some(home) = home_dir() else {
         return Cow::Borrowed(command);
@@ -83,9 +83,9 @@ fn tilde_in_command(command: &str) -> Cow<'_, str> {
     Cow::Owned(expanded)
 }
 
-/// Replaces `$NAME` and `${NAME}` with the environment value. Anything else
-/// that starts with `$` (`$?`, `$1`, `${!x}`) is left untouched, so shell
-/// constructs like `awk '{print $1}'` survive expansion.
+/// Replaces `$NAME` and `${NAME}` with the environment value. Other `$`
+/// constructs (`$?`, `$1`, `${!x}`) are left alone, so `awk '{print $1}'`
+/// survives.
 fn expand_variables(text: &str) -> Cow<'_, str> {
     let mut expanded = String::with_capacity(text.len());
     let mut rest = text;
@@ -120,8 +120,8 @@ fn expand_variables(text: &str) -> Cow<'_, str> {
     Cow::Owned(expanded)
 }
 
-/// The `NAME` of a `$NAME` or `${NAME}` reference at the start of `text`, and
-/// how many characters of `text` the whole reference spans.
+/// The `NAME` of a `$NAME`/`${NAME}` at the start of `text`, and how many
+/// characters the whole reference spans.
 fn variable_name(text: &str) -> Option<(&str, usize)> {
     if let Some(body) = text.strip_prefix('{') {
         let (name, _) = body.split_once('}')?;

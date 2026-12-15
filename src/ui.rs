@@ -19,8 +19,7 @@ const HINTS: &str = "hjkl move · Tab switch · Enter select · Esc quit";
 const FOCUS_BORDER: Color = Color::Cyan;
 const IDLE_BORDER: Color = Color::DarkGrey;
 
-/// Where the highlight sits: an index into the picker's sections, and a row
-/// inside that section.
+/// Highlight position: section index, plus a row within it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Cursor {
     pub section: usize,
@@ -34,7 +33,7 @@ impl Cursor {
     }
 }
 
-/// The position and size of one bordered box holding a section's entries.
+/// One bordered box on screen.
 struct Pane {
     index: usize,
     x: u16,
@@ -43,7 +42,7 @@ struct Pane {
     height: u16,
 }
 
-/// The centered block: the boxes plus the preview and hint lines below them.
+/// The boxes plus the preview and hint lines below them.
 struct Layout<'a> {
     sections: &'a [Section<'a>],
     panes: Vec<Pane>,
@@ -111,9 +110,9 @@ impl<'a> Layout<'a> {
     }
 }
 
-/// Pane widths, and whether the boxes have to stack instead of sitting side by
-/// side. Two boxes are clamped to half the terminal before they stack, so they
-/// stay side by side as long as each still has room for a readable label.
+/// Pane widths, and whether the boxes have to stack. Two boxes are clamped to
+/// half the terminal before they stack, so they stay side by side as long as
+/// each still fits a readable label.
 fn box_widths(sections: &[Section<'_>], width: u16) -> (Vec<u16>, bool) {
     let desired: Vec<u16> = sections.iter().map(desired_width).collect();
     if sections.len() < 2 {
@@ -149,7 +148,6 @@ fn desired_width(section: &Section<'_>) -> u16 {
         .max(MIN_BOX_WIDTH)
 }
 
-/// A box is its entries plus a top and a bottom border.
 fn box_height(section: &Section<'_>) -> u16 {
     u16::try_from(section.entries.len())
         .unwrap_or(u16::MAX - 2)
@@ -195,8 +193,7 @@ fn draw_in(
     screen.flush()
 }
 
-/// The terminal size, falling back to 80x24 when it cannot be queried or the
-/// terminal reports an empty screen.
+/// Terminal size, or 80x24 if it can't be queried.
 fn screen_size() -> (u16, u16) {
     match terminal::size() {
         Ok((width, height)) if width > 0 && height > 0 => (width, height),
@@ -220,7 +217,6 @@ impl<W: Write> Screen<'_, W> {
         )
     }
 
-    /// Writes `text` at `(x, y)`, skipping rows that fall off the screen.
     fn text(&mut self, x: u16, y: u16, text: &str, color: Color, bold: bool) -> io::Result<()> {
         if y >= self.height {
             return Ok(());
@@ -335,7 +331,6 @@ fn width_of(text: &str) -> u16 {
     u16::try_from(text.chars().count()).unwrap_or(u16::MAX)
 }
 
-/// Cuts `text` down to at most `max` characters.
 fn truncate(text: &str, max: usize) -> &str {
     text.char_indices()
         .nth(max)
@@ -396,8 +391,7 @@ mod tests {
         assert!(plan.panes[0].width <= (40 - SIDE_GAP) / 2);
         assert_eq!(
             label_width(plan.panes[0].width),
-            usize::from(plan.panes[0].width) - usize::from(BOX_CHROME),
-            "the label field fills the box minus borders, spaces, and the marker"
+            usize::from(plan.panes[0].width) - usize::from(BOX_CHROME)
         );
     }
 
@@ -448,7 +442,7 @@ mod tests {
         let config = config(vec![dir("Home"), cmd("SSH", "ssh host")]);
         let text = rendered(&config.sections(), Cursor::default());
 
-        assert!(text.contains('┌'), "boxes are drawn with borders");
+        assert!(text.contains('┌'));
         assert!(text.contains("Directories"));
         assert!(text.contains("Commands"));
     }
@@ -473,18 +467,15 @@ mod tests {
     }
 
     #[test]
-    fn preview_shows_the_bare_target_without_a_prefix() {
+    fn preview_shows_the_bare_target() {
         let config = config(vec![dir("Home"), cmd("SSH", "ssh host -t zsh")]);
 
         let text = rendered(&config.sections(), Cursor::default());
-        assert!(text.contains("Home"), "the directory path is shown");
-        assert!(
-            !text.contains("dir "),
-            "no kind prefix clutters the preview"
-        );
+        assert!(text.contains("Home"));
+        assert!(!text.contains("dir "));
 
         let text = rendered(&config.sections(), Cursor { section: 1, row: 0 });
-        assert!(text.contains("ssh host -t zsh"), "the command is shown");
+        assert!(text.contains("ssh host -t zsh"));
     }
 
     #[test]

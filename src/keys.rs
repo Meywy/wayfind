@@ -26,10 +26,8 @@ const NAMED_KEYS: &[(&str, KeyCode)] = &[
     ("right", KeyCode::Right),
 ];
 
-/// A key binding written in the config file, such as `1`, `space`, or `ctrl-g`.
-///
-/// Specs are normalized to lowercase while parsing, and matching ignores the
-/// shift modifier, so `a` fires on both `a` and `A`.
+/// A key binding from the config file, such as `1`, `space`, or `ctrl-g`.
+/// Matching ignores shift, so `a` fires on both `a` and `A`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct KeySpec {
     pub code: KeyCode,
@@ -52,7 +50,7 @@ pub enum KeySpecError {
 impl KeySpec {
     /// Whether `event` presses this binding.
     ///
-    /// The shift modifier is ignored, and letters match regardless of case.
+    /// Shift is ignored, and letters match regardless of case.
     pub fn matches(&self, event: KeyEvent) -> bool {
         if event.modifiers - KeyModifiers::SHIFT != self.modifiers {
             return false;

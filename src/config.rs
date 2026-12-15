@@ -96,7 +96,7 @@ pub struct Entry {
 }
 
 impl Entry {
-    /// A directory entry whose spec is expanded like in the config file.
+    /// A directory entry; `spec` is expanded like a config file value.
     pub fn directory(label: impl Into<String>, spec: &Path) -> Self {
         Self {
             label: label.into(),
@@ -106,7 +106,7 @@ impl Entry {
         }
     }
 
-    /// A command entry whose spec is expanded like in the config file.
+    /// A command entry; `spec` is expanded like a config file value.
     #[cfg(test)]
     pub fn command(label: impl Into<String>, spec: &str) -> Self {
         Self {
@@ -320,8 +320,7 @@ fn is_live(entry: &Entry) -> bool {
     }
 }
 
-/// The built-in entries as `(label, path spec)`, shared by the defaults and the
-/// config template.
+/// Built-in entries as `(label, path spec)`, shared by defaults and template.
 fn default_specs() -> Vec<(&'static str, String)> {
     vec![
         ("Home", "~".to_string()),
@@ -394,10 +393,8 @@ fn validate_keys(entries: &[Entry]) -> std::result::Result<(), ConfigError> {
 
 /// Whether the picker already uses this key for navigation or quitting.
 ///
-/// Plain characters (no modifiers other than shift) collide with `q`, `h`,
-/// `j`, `k`, and `l`; with a modifier those same keys are bindable. The
-/// arrow, Enter, Esc, and Tab keys are reserved regardless of modifiers,
-/// as is Ctrl+C.
+/// Plain `q`/`h`/`j`/`k`/`l` collide; with a modifier they're bindable. Arrows,
+/// Enter, Esc and Tab are reserved either way, as is Ctrl+C.
 fn is_reserved(key: &KeySpec) -> bool {
     let plain = key.modifiers - KeyModifiers::SHIFT;
 
@@ -607,10 +604,7 @@ mod tests {
         let config = build_with(vec![raw]).unwrap();
 
         assert_eq!(config.entries.len(), 1);
-        assert_eq!(
-            config.entries[0].label, "definitely-missing-wayfind-program",
-            "the label defaults to the first word"
-        );
+        assert_eq!(config.entries[0].label, "definitely-missing-wayfind-program");
     }
 
     #[test]
