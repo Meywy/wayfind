@@ -6,14 +6,15 @@ use thiserror::Error;
 use crate::shell::Shell;
 
 pub const HELP: &str = "\
-wayfind - a small terminal directory picker
+wayfind - a small terminal directory and command picker
 
 Usage:
     wayfind [OPTIONS]
     wayfind init <SHELL>
 
 Options:
-    -o, --out <FILE>    Write the selected path to FILE
+    -o, --out <FILE>    Write the selection to FILE (a path, or a command
+                        for the shell hook to eval)
         --init          Write the default config template and exit
     -h, --help          Show this help message
 

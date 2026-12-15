@@ -6,10 +6,28 @@ use std::str::FromStr;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use thiserror::Error;
 
-/// A key binding written in the config file, such as `1`, `space`, or `ctrl-g`.
-///
-/// Specs are normalized to lowercase while parsing, and matching ignores the
-/// shift modifier, so `a` fires on both `a` and `A`.
+/// Key names that can be written in a binding, in both directions.
+const NAMED_KEYS: &[(&str, KeyCode)] = &[
+    ("space", KeyCode::Char(' ')),
+    ("tab", KeyCode::Tab),
+    ("backtab", KeyCode::BackTab),
+    ("enter", KeyCode::Enter),
+    ("esc", KeyCode::Esc),
+    ("backspace", KeyCode::Backspace),
+    ("delete", KeyCode::Delete),
+    ("insert", KeyCode::Insert),
+    ("home", KeyCode::Home),
+    ("end", KeyCode::End),
+    ("pageup", KeyCode::PageUp),
+    ("pagedown", KeyCode::PageDown),
+    ("up", KeyCode::Up),
+    ("down", KeyCode::Down),
+    ("left", KeyCode::Left),
+    ("right", KeyCode::Right),
+];
+
+/// A key binding from the config file, such as `1`, `space`, or `ctrl-g`.
+/// Matching ignores shift, so `a` fires on both `a` and `A`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct KeySpec {
     pub code: KeyCode,
@@ -32,7 +50,7 @@ pub enum KeySpecError {
 impl KeySpec {
     /// Whether `event` presses this binding.
     ///
-    /// The shift modifier is ignored, and letters match regardless of case.
+    /// Shift is ignored, and letters match regardless of case.
     pub fn matches(&self, event: KeyEvent) -> bool {
         if event.modifiers - KeyModifiers::SHIFT != self.modifiers {
             return false;
@@ -82,27 +100,22 @@ impl fmt::Display for KeySpec {
             formatter.write_str("alt-")?;
         }
 
-        match self.code {
-            KeyCode::Char(' ') => formatter.write_str("space"),
-            KeyCode::Char(code) => formatter.write_char(code),
-            KeyCode::Enter => formatter.write_str("enter"),
-            KeyCode::Esc => formatter.write_str("esc"),
-            KeyCode::Tab => formatter.write_str("tab"),
-            KeyCode::Backspace => formatter.write_str("backspace"),
-            KeyCode::Delete => formatter.write_str("delete"),
-            KeyCode::Insert => formatter.write_str("insert"),
-            KeyCode::Home => formatter.write_str("home"),
-            KeyCode::End => formatter.write_str("end"),
-            KeyCode::PageUp => formatter.write_str("pageup"),
-            KeyCode::PageDown => formatter.write_str("pagedown"),
-            KeyCode::Up => formatter.write_str("up"),
-            KeyCode::Down => formatter.write_str("down"),
-            KeyCode::Left => formatter.write_str("left"),
-            KeyCode::Right => formatter.write_str("right"),
-            KeyCode::F(number) => write!(formatter, "f{number}"),
-            code => write!(formatter, "{code:?}"),
+        match key_name(self.code) {
+            Some(name) => formatter.write_str(name),
+            None => match self.code {
+                KeyCode::Char(code) => formatter.write_char(code),
+                KeyCode::F(number) => write!(formatter, "f{number}"),
+                code => write!(formatter, "{code:?}"),
+            },
         }
     }
+}
+
+fn key_name(code: KeyCode) -> Option<&'static str> {
+    NAMED_KEYS
+        .iter()
+        .find(|(_, named)| *named == code)
+        .map(|(name, _)| *name)
 }
 
 fn parse_code(body: &str, spec: &str) -> Result<KeyCode, KeySpecError> {
@@ -114,8 +127,16 @@ fn parse_code(body: &str, spec: &str) -> Result<KeyCode, KeySpecError> {
         });
     }
 
-    if let Some(code) = named_key(body) {
-        return Ok(code);
+    if let Some((_, code)) = NAMED_KEYS.iter().find(|(name, _)| *name == body) {
+        return Ok(*code);
+    }
+
+    let function_key = body
+        .strip_prefix('f')
+        .and_then(|number| number.parse::<u8>().ok())
+        .filter(|number| (1..=12).contains(number));
+    if let Some(number) = function_key {
+        return Ok(KeyCode::F(number));
     }
 
     let mut characters = body.chars();
@@ -123,32 +144,6 @@ fn parse_code(body: &str, spec: &str) -> Result<KeyCode, KeySpecError> {
         (Some(character), None) if !character.is_control() => Ok(KeyCode::Char(character)),
         _ => Err(KeySpecError::Unknown(spec.to_string())),
     }
-}
-
-fn named_key(body: &str) -> Option<KeyCode> {
-    let code = match body {
-        "space" => KeyCode::Char(' '),
-        "tab" => KeyCode::Tab,
-        "enter" => KeyCode::Enter,
-        "esc" => KeyCode::Esc,
-        "backspace" => KeyCode::Backspace,
-        "delete" => KeyCode::Delete,
-        "insert" => KeyCode::Insert,
-        "home" => KeyCode::Home,
-        "end" => KeyCode::End,
-        "pageup" => KeyCode::PageUp,
-        "pagedown" => KeyCode::PageDown,
-        "up" => KeyCode::Up,
-        "down" => KeyCode::Down,
-        "left" => KeyCode::Left,
-        "right" => KeyCode::Right,
-        _ => {
-            let number = body.strip_prefix('f')?.parse::<u8>().ok()?;
-            (1..=12).contains(&number).then_some(KeyCode::F(number))?
-        }
-    };
-
-    Some(code)
 }
 
 #[cfg(test)]

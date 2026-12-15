@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::env;
 use std::path::{Path, PathBuf};
 
@@ -14,7 +15,7 @@ pub fn config_dir() -> Option<PathBuf> {
 }
 
 pub fn config_path() -> Option<PathBuf> {
-    Some(config_dir()?.join("wayfind").join("config.toml"))
+    config_dir().map(|dir| dir.join("wayfind").join("config.toml"))
 }
 
 fn config_base(xdg: Option<PathBuf>, home: Option<PathBuf>) -> Option<PathBuf> {
@@ -24,6 +25,122 @@ fn config_base(xdg: Option<PathBuf>, home: Option<PathBuf>) -> Option<PathBuf> {
 
 pub fn expand_tilde(path: &Path) -> PathBuf {
     expand_with(path, home_dir().as_deref())
+}
+
+/// Expands `~` and `$VAR` / `${VAR}` in a path spec.
+pub fn expand_path(spec: &str) -> PathBuf {
+    expand_tilde(Path::new(expand_variables(spec).as_ref()))
+}
+
+/// Expands `~` and `$VAR` / `${VAR}` in a shell command.
+pub fn expand_command(command: &str) -> String {
+    expand_variables(&tilde_in_command(command)).into_owned()
+}
+
+/// Replaces `~` with the home directory where a shell would: at the start of a
+/// word or after `=`, `:`, `/`, `,` or whitespace. `~user`, `~root` and `~+`
+/// are left alone.
+fn tilde_in_command(command: &str) -> Cow<'_, str> {
+    let Some(home) = home_dir() else {
+        return Cow::Borrowed(command);
+    };
+    let home = home.display().to_string();
+
+    let mut expanded = String::new();
+    let mut rest = command;
+    let mut last_char = None;
+    let mut changed = false;
+
+    while let Some(index) = rest.find('~') {
+        let (head, tail) = rest.split_at(index);
+        let after = &tail[1..];
+        let before = head.chars().next_back().or(last_char);
+
+        let starts_word =
+            before.is_none_or(|c| c.is_whitespace() || matches!(c, '=' | ':' | '/' | ','));
+        let ends_word = after
+            .chars()
+            .next()
+            .is_none_or(|c| c.is_whitespace() || matches!(c, '/' | '=' | ':' | ','));
+
+        expanded.push_str(head);
+        if starts_word && ends_word {
+            expanded.push_str(&home);
+            changed = true;
+        } else {
+            expanded.push('~');
+        }
+
+        last_char = Some('~');
+        rest = after;
+    }
+
+    if !changed {
+        return Cow::Borrowed(command);
+    }
+
+    expanded.push_str(rest);
+    Cow::Owned(expanded)
+}
+
+/// Replaces `$NAME` and `${NAME}` with the environment value. Other `$`
+/// constructs (`$?`, `$1`, `${!x}`) are left alone, so `awk '{print $1}'`
+/// survives.
+fn expand_variables(text: &str) -> Cow<'_, str> {
+    let mut expanded = String::with_capacity(text.len());
+    let mut rest = text;
+    let mut changed = false;
+
+    while let Some(dollar) = rest.find('$') {
+        let (head, tail) = rest.split_at(dollar);
+        let after = &tail[1..];
+
+        expanded.push_str(head);
+        let Some((name, len)) = variable_name(after) else {
+            expanded.push('$');
+            rest = after;
+            continue;
+        };
+
+        match env::var(name) {
+            Ok(value) => {
+                expanded.push_str(&value);
+                changed = true;
+            }
+            Err(_) => expanded.push_str(&tail[..=len]),
+        }
+        rest = &after[len..];
+    }
+
+    if !changed {
+        return Cow::Borrowed(text);
+    }
+
+    expanded.push_str(rest);
+    Cow::Owned(expanded)
+}
+
+/// The `NAME` of a `$NAME`/`${NAME}` at the start of `text`, and how many
+/// characters the whole reference spans.
+fn variable_name(text: &str) -> Option<(&str, usize)> {
+    if let Some(body) = text.strip_prefix('{') {
+        let (name, _) = body.split_once('}')?;
+        return is_plain_name(name).then_some((name, name.len() + 2));
+    }
+
+    let name_len = text
+        .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+        .unwrap_or(text.len());
+    let name = &text[..name_len];
+    is_plain_name(name).then_some((name, name_len))
+}
+
+fn is_plain_name(name: &str) -> bool {
+    !name.is_empty()
+        && !name.as_bytes()[0].is_ascii_digit()
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
 }
 
 fn expand_with(path: &Path, home: Option<&Path>) -> PathBuf {
@@ -108,5 +225,78 @@ mod tests {
     #[test]
     fn config_base_requires_some_base_dir() {
         assert_eq!(config_base(None, None), None);
+    }
+
+    #[test]
+    fn expand_path_uses_home_and_variables() {
+        let Some(home) = home_dir() else {
+            return;
+        };
+
+        assert_eq!(expand_path("~/Repos"), home.join("Repos"));
+        assert_eq!(
+            expand_path("$HOME/Repos"),
+            home.join("Repos"),
+            "braces and plain names both expand"
+        );
+        assert_eq!(expand_path("${HOME}/Repos"), home.join("Repos"));
+    }
+
+    #[test]
+    fn expand_command_expands_tildes_at_word_boundaries() {
+        let Some(home) = home_dir() else {
+            return;
+        };
+        let home = home.display();
+
+        assert_eq!(
+            expand_command("ssh ~/projects/repo"),
+            format!("ssh {home}/projects/repo")
+        );
+        assert_eq!(expand_command("cd ~"), format!("cd {home}"));
+        assert_eq!(expand_command("--dir=~/x"), format!("--dir={home}/x"));
+        assert_eq!(
+            expand_command("cat ~/a ~/b"),
+            format!("cat {home}/a {home}/b")
+        );
+        assert_eq!(expand_command("echo ~user"), "echo ~user");
+        assert_eq!(expand_command("echo a~b"), "echo a~b");
+    }
+
+    #[test]
+    fn expand_command_keeps_shell_expansions_we_cannot_parse() {
+        let Some(home) = home_dir() else {
+            return;
+        };
+
+        assert_eq!(
+            expand_command("awk '{print $1}'"),
+            "awk '{print $1}'",
+            "positional parameters must survive"
+        );
+        assert_eq!(expand_command("echo $?"), "echo $?");
+        assert_eq!(
+            expand_command("echo $NOT_SET_WAYFIND"),
+            "echo $NOT_SET_WAYFIND"
+        );
+        assert_eq!(
+            expand_command("echo $HOME"),
+            format!("echo {}", home.display()),
+        );
+    }
+
+    #[test]
+    fn expand_variables_replaces_only_plain_names() {
+        assert_eq!(expand_variables("a${1}b"), "a${1}b");
+        assert_eq!(expand_variables("a${}b"), "a${}b");
+        assert_eq!(expand_variables("a${!x}b"), "a${!x}b");
+        assert_eq!(expand_variables("a${FOO_BAR"), "a${FOO_BAR");
+        assert_eq!(expand_variables("$$"), "$$");
+    }
+
+    #[test]
+    fn tilde_scan_leaves_untouched_input_borrowed() {
+        assert!(matches!(tilde_in_command("ls -la"), Cow::Borrowed(_)));
+        assert!(matches!(expand_variables("plain text"), Cow::Borrowed(_)));
     }
 }
