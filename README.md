@@ -1,35 +1,27 @@
 # wayfind
 
-A terminal picker for directories and commands. Picking a directory `cd`s there,
-picking a command runs it in the current shell.
+Terminal picker for directories and commands. Pick a directory and it `cd`s
+there; pick a command and it runs in your shell.
 
 ## Install
 
 ```sh
 cargo install --path .
+# or
 nix profile install github:Meywy/wayfind
 ```
 
-## Shell setup
+Shell hook (zsh/bash):
 
 ```sh
-# ~/.zshrc
 eval "$(wayfind init zsh)"
-# ~/.bashrc
-eval "$(wayfind init bash)"
-# ~/.config/fish/config.fish
-wayfind init fish | source
 ```
 
-## Keys
-
-`j`/`k` or `↑`/`↓` move, `h`/`l` or `Tab`/`Shift-Tab` switch boxes, `Enter` acts,
-`q` quits. Bound keys act immediately.
+fish: `wayfind init fish | source`
 
 ## Config
 
-`~/.config/wayfind/config.toml` (`$XDG_CONFIG_HOME` respected). Write a template
-with `wayfind --init`.
+`~/.config/wayfind/config.toml` — run `wayfind --init` to write a template.
 
 ```toml
 [[entries]]
@@ -40,8 +32,10 @@ key = "1"
 [[entries]]
 label = "SSH"
 command = "ssh user@host"
-key = "s"
 ```
 
-An entry needs `path`/`dir` or `command`/`cmd`. `label` defaults to the path's
-last segment or the command's first word. `~` and `$VAR` expand.
+`path` (or `dir`) for a directory, `command` (or `cmd`) to run something.
+`label` and `key` are optional; `~` and `$VAR` in paths/commands expand.
+
+Keys: `j`/`k` move, `h`/`l` or `Tab` switch box, `Enter` pick, `q` quit.
+A bound key picks immediately.
